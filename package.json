@@ -1,0 +1,16 @@
+{
+  "name": "packsentry",
+  "version": "0.1.0",
+  "description": "Scan-to-verify packing for small ecommerce warehouses",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
+

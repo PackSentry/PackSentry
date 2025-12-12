@@ -1,0 +1,99 @@
+name: Version Bump
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: 'Manual release type (major/minor/patch)'
+        required: false
+        type: choice
+        options:
+          - major
+          - minor
+          - patch
+
+jobs:
+  version-bump:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Fetch all history for tag comparison
+          token: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - name: Install dependencies
+        run: npm ci || npm install
+      
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+      
+      - name: Run version bump script
+        id: version
+        env:
+          RELEASE_TYPE: ${{ github.event.inputs.release_type }}
+        run: |
+          node scripts/version-bump.js ${{ github.event.inputs.release_type || '' }}
+          
+          # Read version from output file
+          if [ -f .version-output ]; then
+            NEW_VERSION=$(node -e "const fs = require('fs'); const info = JSON.parse(fs.readFileSync('.version-output', 'utf8')); console.log(info.version)")
+            CHANGED=$(node -e "const fs = require('fs'); const info = JSON.parse(fs.readFileSync('.version-output', 'utf8')); console.log(info.changed)")
+            
+            echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
+            echo "changed=$CHANGED" >> $GITHUB_OUTPUT
+          else
+            CURRENT_VERSION=$(node -e "const pkg = require('./package.json'); console.log(pkg.version)")
+            echo "version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
+            echo "changed=false" >> $GITHUB_OUTPUT
+          fi
+      
+      - name: Check if version changed
+        id: check
+        run: |
+          if [ "${{ steps.version.outputs.changed }}" = "true" ]; then
+            echo "Version changed to ${{ steps.version.outputs.version }}"
+          else
+            echo "Version unchanged"
+          fi
+      
+      - name: Commit version changes
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          git add package.json VERSION
+          git commit -m "chore: bump version to ${{ steps.version.outputs.version }}"
+      
+      - name: Create git tag
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          git tag -a "v${{ steps.version.outputs.version }}" -m "Release v${{ steps.version.outputs.version }}"
+      
+      - name: Push changes and tag
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          git push origin ${{ github.ref_name }}
+          git push origin "v${{ steps.version.outputs.version }}"
+      
+      - name: Output version info
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          echo "✅ Version bumped to ${{ steps.version.outputs.version }}"
+          echo "📦 Tag created: v${{ steps.version.outputs.version }}"
+          echo "🚀 Changes pushed to ${{ github.ref_name }}"
+

@@ -28,8 +28,9 @@ PackSentry aims to be **the easiest way** to add barcode verification to a wareh
 - **Stage:** Early development / MVP
 - **Owner:** Ryan (solo dev, AI-assisted)
 - **This repo:** Core web app (Next.js, TypeScript, Postgres, Stripe)
+- **Version:** See `VERSION` file or `package.json`. Automatic versioning via conventional commits (see `docs/VERSIONING.md`)
 
-Expect breaking changes until v0.1.0 is tagged.
+Expect breaking changes until v1.0.0 is tagged.
 
 ---
 
@@ -58,24 +59,27 @@ Expect breaking changes until v0.1.0 is tagged.
 
 - Store orders with:
   - External ID (e.g. Shopify/ShipStation order ID)
-  - Customer name (optional)
-  - Line items (SKU + quantity)  
+  - Line items (SKU + quantity)
+  - Optional ready-by date (for ship-by date prioritization when available)
 - CSV import/export for orders.
-- Order statuses: `pending` → `packing` → `packed`.
+- Order statuses: `pending` → `picking` → `packing` → `packed`. 
+   - picking status used when integrations support it
 
 ### Packing screen
 
-- Packer sees **next order to pack**.
+- **MVP:** Packer manually enters or scans order ID to start packing (no auto-assignment).
 - Displays:
   - Order ID
   - Items and required quantities
   - Progress of what’s been scanned
 - Barcode input field listens to scanner input.
+- **Quantity entry option:** If multiple of the same item share the same barcode, clients can enable quantity entry mode (per SKU or per order) where packer scans once and enters the quantity manually.
 - On each scan:
-  - ✅ If barcode matches an expected item and quantity still needed.
-  - ⚠️ If barcode matches an item that’s already fully scanned.
-  - ❌ If barcode doesn’t belong to the order.
-- When all items are scanned, the order is marked **packed**.
+  - ✅ **match**: Barcode matches an expected item and quantity still needed.
+  - ⚠️ **duplicate**: Barcode matches an item that's already fully scanned.
+  - ❌ **wrong**: Barcode is invalid or doesn't exist in the product catalog.
+  - ⚠️ **extra**: Barcode matches a valid product but that product isn't in this order.
+- When all items are scanned, packer manually confirms to mark order as **packed** (allows final review before completion).
 
 ### Audit & reporting
 
@@ -85,8 +89,8 @@ Expect breaking changes until v0.1.0 is tagged.
 - **Scan logs:** every scan, result, and timestamp.
 - **Basic dashboards:**
   - Orders packed by day.
-  - Errors caught/attempted.
-  - Per-packer volume and error rate.
+  - Errors caught/attempted (aggregated, not per-packer to avoid blame culture).
+  - Per-packer volume? (throughput only).
 
 ---
 
@@ -106,7 +110,7 @@ To keep the scope sane:
 - **Frontend:** Next.js, React, TypeScript, Tailwind CSS
 - **Backend:** Next.js API routes / Node.js
 - **Database:** Postgres (managed, e.g. Supabase/Neon)
-- **Auth:** TBD (managed auth provider preferred)
+- **Auth:** Managed auth provider (decision criteria: NextAuth.js/Auth.js, Clerk, or Supabase Auth - to be chosen during implementation based on integration complexity and cost)
 - **Billing:** Stripe Billing
 - **Infra:** Vercel (or similar) for app hosting
 
@@ -131,7 +135,7 @@ packsentry/
 │  ├─ TODO.md             # High-level roadmap / tasks
 │  └─ CHANGELOG.md        # Human-readable change history
 ├─ src/
-│  ├─ pages/              # Next.js routes
+│  ├─ app/                # Next.js App Router routes
 │  ├─ components/         # Reusable UI components
 │  ├─ lib/                # Shared utilities (e.g., scan validation)
 │  ├─ server/             # Backend logic / services (if separated)
